@@ -1,10 +1,10 @@
 {
-    "versionCode": 48,
-    "versionName": "1.0.38",
+    "versionCode": 49,
+    "versionName": "1.0.39",
     "apkUrl": "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
-    "sha256": "8507caf04f23763c326ddb184e544f676690b7a89da4598c3890057b35b82f2e",
+    "sha256": "163b7abee05d2b127930400d91ab994c5b43bb8f83c1d54d9124cc9ac22510a2",
     "releaseNotes": {
-        "ko": "- \uc624\ud508\ud30c\uc77c\ub7ff \ucc28\ub7c9 \ubaa9\ub85d\uc744 \uc81c\uc870\uc0ac\uc640 \ubaa8\ub378\ubcc4\ub85c \ud45c\uc2dc\ud569\ub2c8\ub2e4. \uc120\ud0dd\ud55c \ubaa8\ub378\uc758 \ud50c\ub7ab\ud3fc ID\ub97c \uc800\uc7a5\ud569\ub2c8\ub2e4. \uc81c\uc870\uc0ac\ubcc4 \ucc28\ub7c9 \ubaa9\ub85d\uc744 \uc81c\uacf5\ud558\ub294 \uc624\ud508\ud30c\uc77c\ub7ff\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.",
-        "en": "- Choose an openpilot vehicle by manufacturer and model. The app saves its platform ID. Requires openpilot with the categorized vehicle catalog."
+        "ko": "- \uae30\uc0ac\uc5d0\uc774\uc804\ud2b8 \ud654\uba74\uc744 \ubcf4\ub294 \ub3d9\uc548 \ud654\uba74\uc774 \uc790\ub3d9\uc73c\ub85c \uaebc\uc9c0\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+        "en": "- Keep the display on while viewing KisaAgent."
     }
 }

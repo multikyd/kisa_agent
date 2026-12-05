@@ -24,6 +24,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
+        android:name=".KisaAgentApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="KisaAgent"

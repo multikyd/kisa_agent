@@ -27,8 +27,8 @@ android {
         minSdk = 26
         ndk { abiFilters += listOf("arm64-v8a") }
         targetSdk = 36
-        versionCode = 48
-        versionName = "1.0.38"
+        versionCode = 49
+        versionName = "1.0.39"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -147,8 +147,8 @@ tasks.register("publishKisaAgent") {
             "apkUrl" to "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
             "sha256" to sha256,
             "releaseNotes" to mapOf(
-                "ko" to "- 오픈파일럿 차량 목록을 제조사와 모델별로 표시합니다. 선택한 모델의 플랫폼 ID를 저장합니다. 제조사별 차량 목록을 제공하는 오픈파일럿이 필요합니다.",
-                "en" to "- Choose an openpilot vehicle by manufacturer and model. The app saves its platform ID. Requires openpilot with the categorized vehicle catalog."
+                "ko" to "- 기사에이전트 화면을 보는 동안 화면이 자동으로 꺼지지 않습니다.",
+                "en" to "- Keep the display on while viewing KisaAgent."
             )
         )
         val backup = layout.buildDirectory.dir("publication-backup").get().asFile.apply { mkdirs() }

@@ -9,11 +9,16 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -21,6 +26,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -37,6 +43,21 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class VehicleDiagnosticsActivity extends AppCompatActivity {
+    private static final String LAST_OBD_ADDRESS = "last_obd_address";
+    private static final int BLUETOOTH_PERMISSION = 701;
+    private static final int BACKGROUND = 0xFF101922;
+    private static final int PANEL = 0xFF1D2C38;
+    private static final int TEXT = 0xFFF0F6FA;
+    private static final int SECONDARY = 0xFFB9CAD6;
+    private static final int ACCENT = 0xFF8FE3CF;
+    private static final String[] TABS = {"요약", "배터리", "고장 코드", "기록"};
+    private final Button[] tabs = new Button[TABS.length];
+    private final LinearLayout[] pages = new LinearLayout[TABS.length];
+    private ScrollView scroll;
+    private int selectedTab;
+    private boolean manuallyDisconnected;
+    private final TextView[] batteryMetrics = new TextView[3];
+    private TextView activeOutput;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final StringBuilder trace = new StringBuilder();
@@ -49,56 +70,115 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        int padding = dp(16);
-        root.setPadding(padding, padding, padding, padding);
-        scroll.addView(root);
-        setContentView(scroll);
-        ScreenInsets.apply(scroll);
+        manuallyDisconnected = state != null && state.getBoolean("obd_disconnected");
+        LinearLayout root = column();
+        root.setBackgroundColor(BACKGROUND);
 
-        button(root, "‹ 돌아가기", this::finish);
-        text(root, "차량 진단", 25);
-        button(root, "블루투스 설정", () -> startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
-        connectButton = button(root, "OBD 연결", this::chooseDevice);
-        button(root, "연결 종료", this::disconnect);
-        connection = text(root, "연결 안 됨", 16);
+        Toolbar toolbar = new Toolbar(this);
+        toolbar.setTitle("차량 진단");
+        toolbar.setTitleTextColor(TEXT);
+        toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+        toolbar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
+        toolbar.setNavigationOnClickListener(view -> finish());
+        root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(56)));
 
-        allButton = button(root, "전체 진단 RAW 수집", () -> {
+        LinearLayout header = card(root, "OBD 연결", null);
+        connection = text(header, "연결 안 됨", 15);
+        connection.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        connectButton = button(header, "연결 관리", this::showConnectionOptions);
+
+        LinearLayout navigation = new LinearLayout(this);
+        navigation.setPadding(dp(12), 0, dp(12), dp(8));
+        root.addView(navigation);
+        scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout content = column();
+        scroll.addView(content);
+        for (int i = 0; i < TABS.length; i++) {
+            int page = i;
+            Button tab = makeButton(TABS[i], () -> showTab(page));
+            tab.setTextSize(13);
+            tab.setPadding(dp(3), dp(4), dp(3), dp(4));
+            tab.setMinWidth(0);
+            LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(0, -2, 1);
+            layout.setMargins(dp(3), 0, dp(3), 0);
+            navigation.addView(tab, layout);
+            tabs[i] = tab;
+            pages[i] = column();
+            content.addView(pages[i]);
+        }
+
+        LinearLayout overview = card(pages[0], "차량 상태", "지원되는 차량 센서와 OBD 데이터");
+        standardButton = button(overview, "차량 데이터 조회", () -> runQuery(standardResult, this::readStandard));
+        standardResult = text(overview, "", 15);
+
+        LinearLayout battery = card(pages[1], "배터리 · 셀", "충전 상태, 온도와 개별 셀 전압");
+        LinearLayout metrics = new LinearLayout(this);
+        battery.addView(metrics, new LinearLayout.LayoutParams(-1, -2));
+        String[] metricLabels = {"충전율", "수명 상태", "팩 전압"};
+        for (int i = 0; i < batteryMetrics.length; i++) {
+            LinearLayout metric = column();
+            metric.setPadding(dp(6), dp(5), dp(6), dp(5));
+            metric.setBackground(rounded(BACKGROUND, 12));
+            LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(0, -1, 1);
+            layout.setMarginEnd(i == batteryMetrics.length - 1 ? 0 : dp(5));
+            metrics.addView(metric, layout);
+            text(metric, metricLabels[i], 12).setTextColor(SECONDARY);
+            batteryMetrics[i] = text(metric, "—", 20);
+            batteryMetrics[i].setTextColor(ACCENT);
+            batteryMetrics[i].setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        }
+        batteryButton = button(battery, "배터리 조회", () -> runQuery(batteryResult, this::readBattery));
+        batteryResult = text(battery, "", 15);
+        cellsButton = button(battery, "", this::toggleCells);
+        cellsResult = text(battery, "", 14);
+
+        LinearLayout faults = card(pages[2], "고장 코드", "저장 · 대기 · 영구 코드");
+        dtcButton = button(faults, "고장 코드 조회", () -> runQuery(dtcResult, this::readDtcs));
+        dtcResult = text(faults, "", 15);
+
+        LinearLayout records = card(pages[3], "진단 기록", "전체 수집 중에는 이 화면을 유지해 주세요. 중단 후에도 받은 기록을 저장할 수 있습니다.");
+        allButton = button(records, "전체 진단 수집", () -> {
             resetResults();
             synchronized (trace) { trace.setLength(0); traceTruncated = false; }
             runQuery(allResult, this::readAll);
         });
-        text(root, "지원 PID 전체 → 고장 코드 → 배터리·셀 전압 순서로 수집합니다. 수집 중에는 이 화면을 유지해 주세요. 중단해도 받은 RAW는 저장할 수 있습니다.", 14);
-        allResult = text(root, "", 16);
-        standardButton = button(root, "차량 PID 전체 조회", () -> runQuery(standardResult, this::readStandard));
-        standardResult = text(root, "", 16);
-        dtcButton = button(root, "고장 코드 조회", () -> runQuery(dtcResult, this::readDtcs));
-        dtcResult = text(root, "", 16);
-        batteryButton = button(root, "배터리 상세 조회", () -> runQuery(batteryResult, this::readBattery));
-        batteryResult = text(root, "", 16);
-        cellsButton = button(root, "", this::toggleCells);
-        cellsResult = text(root, "", 16);
-        rawButton = button(root, "차량 응답 RAW 펼치기", () -> {
+        allResult = text(records, "", 15);
+        rawButton = button(records, "차량 응답 RAW 펼치기", () -> {
             boolean expand = rawResult.getVisibility() != View.VISIBLE;
             rawResult.setText(rawReport());
             rawResult.setVisibility(expand ? View.VISIBLE : View.GONE);
             rawButton.setText(expand ? "차량 응답 RAW 접기" : "차량 응답 RAW 펼치기");
         });
-        rawResult = text(root, "", 13);
+        rawResult = text(records, "", 13);
+        rawResult.setTypeface(Typeface.MONOSPACE);
         rawResult.setTextIsSelectable(true);
-        resetResults();
-
-        button(root, "진단 결과 복사", () -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+        button(records, "진단 결과 복사", () -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
                 .setPrimaryClip(ClipData.newPlainText("차량 진단", report())));
-        button(root, "진단 결과 파일 저장", this::saveReport);
+        button(records, "진단 결과 파일 저장", this::saveReport);
+
+        setContentView(root);
+        ScreenInsets.apply(root);
+        resetResults();
+        showTab(state == null ? 0 : state.getInt("selected_tab"));
         updateButtons();
     }
 
-    @Override protected void onPause() {
+    @Override protected void onStart() {
+        super.onStart();
+        if (!manuallyDisconnected) reconnectLastDevice();
+    }
+
+    @Override protected void onStop() {
         disconnect();
-        super.onPause();
+        super.onStop();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putInt("selected_tab", selectedTab);
+        state.putBoolean("obd_disconnected", manuallyDisconnected);
+        super.onSaveInstanceState(state);
     }
 
     @Override protected void onDestroy() {
@@ -110,33 +190,139 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
         return Math.round(size * getResources().getDisplayMetrics().density);
     }
 
+    private LinearLayout column() {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.VERTICAL);
+        return view;
+    }
+
+    private GradientDrawable rounded(int color, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+
+    private LinearLayout card(LinearLayout parent, String title, String description) {
+        LinearLayout card = column();
+        card.setPadding(dp(16), dp(12), dp(16), dp(12));
+        card.setBackground(rounded(PANEL, 20));
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
+        layout.setMargins(dp(16), dp(3), dp(16), dp(12));
+        parent.addView(card, layout);
+        text(card, title, 19).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        if (description != null) text(card, description, 14).setTextColor(SECONDARY);
+        return card;
+    }
+
     private TextView text(LinearLayout parent, String value, int size) {
         TextView view = new TextView(this);
         view.setText(value);
         view.setTextSize(size);
-        view.setPadding(0, dp(7), 0, dp(7));
+        view.setTextColor(TEXT);
+        view.setPadding(0, dp(5), 0, dp(5));
         parent.addView(view);
         return view;
     }
 
-    private Button button(LinearLayout parent, String value, Runnable action) {
+    private Button makeButton(String value, Runnable action) {
         Button view = new Button(this);
+        view.setAllCaps(false);
+        view.setGravity(Gravity.CENTER);
+        view.setMinimumHeight(dp(48));
         view.setText(value);
-        parent.addView(view);
         view.setOnClickListener(v -> action.run());
+        styleButton(view, false);
         return view;
+    }
+
+    private void styleButton(Button view, boolean selected) {
+        view.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
+                new int[]{0xFF84929C, selected ? BACKGROUND : TEXT}));
+        view.setBackgroundTintList(null);
+        view.setBackground(new RippleDrawable(ColorStateList.valueOf(0x408FE3CF),
+                rounded(selected ? ACCENT : 0xFF304454, 13), null));
+    }
+
+    private Button button(LinearLayout parent, String value, Runnable action) {
+        Button view = makeButton(value, action);
+        LinearLayout.LayoutParams layout = new LinearLayout.LayoutParams(-1, -2);
+        layout.topMargin = dp(7);
+        parent.addView(view, layout);
+        return view;
+    }
+
+    private void showTab(int index) {
+        selectedTab = index;
+        for (int i = 0; i < pages.length; i++) {
+            boolean selected = i == index;
+            pages[i].setVisibility(selected ? View.VISIBLE : View.GONE);
+            tabs[i].setSelected(selected);
+            styleButton(tabs[i], selected);
+        }
+        scroll.scrollTo(0, 0);
+    }
+
+    private BluetoothAdapter bluetoothAdapter() {
+        BluetoothManager manager = getSystemService(BluetoothManager.class);
+        return manager == null ? null : manager.getAdapter();
+    }
+
+    private boolean hasBluetoothPermission() {
+        return Build.VERSION.SDK_INT < 31
+                || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void reconnectLastDevice() {
+        if (busy || (client != null && client.connected())) return;
+        String lastAddress = getPreferences(MODE_PRIVATE).getString(LAST_OBD_ADDRESS, null);
+        if (lastAddress == null) return;
+        if (!hasBluetoothPermission()) {
+            connection.setText("근처 기기 연결 권한을 확인해 주세요.");
+            return;
+        }
+        try {
+            BluetoothAdapter adapter = bluetoothAdapter();
+            if (adapter == null || !adapter.isEnabled()) {
+                connection.setText("블루투스를 켜 주세요.");
+                return;
+            }
+            for (BluetoothDevice device : adapter.getBondedDevices()) {
+                if (lastAddress.equals(device.getAddress()) && device.getType() != BluetoothDevice.DEVICE_TYPE_LE) {
+                    connect(device, true);
+                    return;
+                }
+            }
+            connection.setText("마지막 OBD 장치를 다시 페어링해 주세요.");
+        } catch (SecurityException e) {
+            connection.setText("근처 기기 연결 권한이 필요합니다.");
+        }
+    }
+
+    private void showConnectionOptions() {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle("OBD 연결")
+                .setNeutralButton("블루투스 설정",
+                        (d, which) -> startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
+        if (busy || (client != null && client.connected())) {
+            dialog.setMessage(connection.getText()).setPositiveButton("연결 종료", (d, which) -> {
+                manuallyDisconnected = true;
+                disconnect();
+            });
+        } else {
+            dialog.setPositiveButton("페어링된 기기 선택", (d, which) -> chooseDevice());
+        }
+        dialog.setNegativeButton("닫기", null).show();
     }
 
     private void chooseDevice() {
         if (busy) return;
-        if (Build.VERSION.SDK_INT >= 31
-                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 701);
+        if (!hasBluetoothPermission()) {
+            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, BLUETOOTH_PERMISSION);
             return;
         }
         try {
-            BluetoothManager manager = getSystemService(BluetoothManager.class);
-            BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+            BluetoothAdapter adapter = bluetoothAdapter();
             if (adapter == null || !adapter.isEnabled()) {
                 connection.setText("블루투스를 켜 주세요.");
                 return;
@@ -155,7 +341,7 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
                 return;
             }
             new AlertDialog.Builder(this).setTitle("연결할 기기 선택")
-                    .setItems(names.toArray(new String[0]), (dialog, index) -> connect(devices.get(index)))
+                    .setItems(names.toArray(new String[0]), (dialog, index) -> connect(devices.get(index), false))
                     .setNegativeButton("취소", null).show();
         } catch (SecurityException e) {
             connection.setText("근처 기기 연결 권한이 필요합니다.");
@@ -164,29 +350,40 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
-        if (request == 701 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) chooseDevice();
+        if (request == BLUETOOTH_PERMISSION && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            chooseDevice();
+        }
     }
 
-    private void connect(BluetoothDevice device) {
+    private void connect(BluetoothDevice device, boolean reconnect) {
+        manuallyDisconnected = false;
         disconnect();
-        resetResults();
+        String deviceAddress = device.getAddress();
+        String deviceName = device.getName();
+        String name = deviceName == null || deviceName.isEmpty() ? "OBD" : deviceName;
+        if (!reconnect) resetResults();
         Elm327Client session = new Elm327Client();
         client = session;
         int token = generation;
         busy = true;
         updateButtons();
-        connection.setText("연결 중…");
+        connection.setText(name + " · 연결 중…");
         worker.execute(() -> {
-            synchronized (trace) {
-                trace.setLength(0);
-                traceTruncated = false;
+            if (!reconnect) {
+                synchronized (trace) {
+                    trace.setLength(0);
+                    traceTruncated = false;
+                }
             }
             try {
                 session.connect(device);
                 session.query("ATZ");
                 for (String command : new String[]{"ATE0", "ATL0", "ATH1", "ATS1", "ATD0", "ATSP6",
                         "ATCAF1", "ATCFC1", "ATSTFF"}) setup(session, command);
-                done(token, () -> connection.setText("OBD 연결됨"));
+                done(token, () -> {
+                    getPreferences(MODE_PRIVATE).edit().putString(LAST_OBD_ADDRESS, deviceAddress).apply();
+                    connection.setText(name + " · 연결됨");
+                });
             } catch (Exception e) {
                 session.close();
                 done(token, () -> connection.setText("연결 실패 · " + e.getMessage()));
@@ -246,20 +443,23 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
         final String text;
         final Map<Integer, String> cells;
         final String standardText, dtcText;
+        final Map<String, String> batteryPack;
 
         QueryResult(String text) {
             this(text, Collections.emptyMap());
         }
 
         QueryResult(String text, Map<Integer, String> cells) {
-            this(text, cells, null, null);
+            this(text, cells, null, null, Collections.emptyMap());
         }
 
-        QueryResult(String text, Map<Integer, String> cells, String standardText, String dtcText) {
+        QueryResult(String text, Map<Integer, String> cells, String standardText, String dtcText,
+                    Map<String, String> batteryPack) {
             this.text = text;
             this.cells = cells;
             this.standardText = standardText;
             this.dtcText = dtcText;
+            this.batteryPack = batteryPack;
         }
     }
 
@@ -269,8 +469,12 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
         int token = generation;
         busy = true;
         updateButtons();
+        activeOutput = output;
         setResult(output, "조회 중…");
-        if (output == batteryResult || output == allResult) setCells(Collections.emptyMap());
+        if (output == batteryResult || output == allResult) {
+            setCells(Collections.emptyMap());
+            setBatteryMetrics(Collections.emptyMap());
+        }
         worker.execute(() -> {
             try {
                 QueryResult result = query.read(session);
@@ -286,7 +490,10 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
                     } else {
                         setResult(output, time + result.text);
                     }
-                    if (output == batteryResult || output == allResult) setCells(result.cells);
+                    if (output == batteryResult || output == allResult) {
+                        setCells(result.cells);
+                        setBatteryMetrics(result.batteryPack);
+                    }
                 });
             } catch (Exception e) {
                 session.close();
@@ -311,7 +518,7 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
         QueryResult standard = readStandard(session);
         QueryResult dtcs = readDtcs(session);
         QueryResult battery = readBattery(session);
-        return new QueryResult(battery.text, battery.cells, standard.text, dtcs.text);
+        return new QueryResult(battery.text, battery.cells, standard.text, dtcs.text, battery.batteryPack);
     }
 
     private QueryResult readDtcs(Elm327Client session) throws IOException {
@@ -360,7 +567,7 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
         if (interruption != null) {
             result.append("일부 항목 조회 중단 · ").append(interruption.getMessage());
         }
-        return new QueryResult(result.toString().trim(), battery.cells);
+        return new QueryResult(result.toString().trim(), battery.cells, null, null, battery.pack);
     }
 
     private static void appendSection(StringBuilder result, String title, Map<String, String> values) {
@@ -368,6 +575,12 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
         result.append(title).append('\n');
         values.forEach((label, value) -> result.append(label).append("  ").append(value).append('\n'));
         result.append('\n');
+    }
+
+    private void setBatteryMetrics(Map<String, String> pack) {
+        batteryMetrics[0].setText(pack.getOrDefault("BMS 충전율", "—"));
+        batteryMetrics[1].setText(pack.getOrDefault("배터리 상태 (SOH)", "—"));
+        batteryMetrics[2].setText(pack.getOrDefault("배터리 팩 전압", "—"));
     }
 
     private void setCells(Map<Integer, String> cells) {
@@ -393,6 +606,7 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
         setResult(standardResult, "");
         setResult(dtcResult, "");
         setResult(batteryResult, "");
+        setBatteryMetrics(Collections.emptyMap());
         setCells(Collections.emptyMap());
     }
 
@@ -410,13 +624,13 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
     private void finishQuery(int token) {
         done(token, () -> {
             busy = false;
+            activeOutput = null;
             rawResult.setText(rawReport());
             updateButtons();
         });
     }
 
     private void updateButtons() {
-        connectButton.setEnabled(!busy);
         boolean connected = !busy && client != null && client.connected();
         allButton.setEnabled(connected);
         standardButton.setEnabled(connected);
@@ -426,6 +640,10 @@ public final class VehicleDiagnosticsActivity extends AppCompatActivity {
 
     private void disconnect() {
         generation++;
+        if (activeOutput != null) {
+            setResult(activeOutput, "조회가 중단됐습니다.");
+            activeOutput = null;
+        }
         if (client != null) client.close();
         client = null;
         busy = false;

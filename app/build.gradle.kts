@@ -27,8 +27,8 @@ android {
         minSdk = 26
         ndk { abiFilters += listOf("arm64-v8a") }
         targetSdk = 36
-        versionCode = 50
-        versionName = "1.0.40"
+        versionCode = 51
+        versionName = "1.0.41"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -147,8 +147,8 @@ tasks.register("publishKisaAgent") {
             "apkUrl" to "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
             "sha256" to sha256,
             "releaseNotes" to mapOf(
-                "ko" to "- 차량진단 메뉴와 배터리 요약 화면 개선\n- 마지막 OBD 자동 재연결",
-                "en" to "- Redesign diagnostics and reconnect the last OBD adapter."
+                "ko" to "- 차량진단 화면 개선 및 마지막 OBD 자동 재연결\n- 차량 핑거프린트 조회 시간 및 오류 표시 개선. C4 코드 업데이트 필요.",
+                "en" to "- Improved diagnostics, OBD reconnect and fingerprint requests. Update C4 code for the fingerprint endpoint."
             )
         )
         val backup = layout.buildDirectory.dir("publication-backup").get().asFile.apply { mkdirs() }

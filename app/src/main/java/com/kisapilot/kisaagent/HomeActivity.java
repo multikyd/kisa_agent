@@ -979,19 +979,28 @@ public class HomeActivity extends AppCompatActivity {
 
     // URL에서 JSON 문자열을 받아오는 헬퍼 메서드
     private String getResponseFromUrl(String urlString) throws Exception {
-        URL url = new URL(urlString);
-        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+        return getResponseFromUrl(urlString, 5000);
+    }
+
+    private String getResponseFromUrl(String urlString, int readTimeout) throws Exception {
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new URL(urlString).openConnection();
         conn.setRequestMethod("GET");
         conn.setConnectTimeout(2000);
-        conn.setReadTimeout(5000);
-
-        java.io.BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-        StringBuilder sb = new StringBuilder();
-        String line;
-        while ((line = reader.readLine()) != null) sb.append(line);
-        reader.close();
-        conn.disconnect();
-        return sb.toString();
+        conn.setReadTimeout(readTimeout);
+        try {
+            int status = conn.getResponseCode();
+            java.io.InputStream input = status < 400 ? conn.getInputStream() : conn.getErrorStream();
+            if (input == null) throw new java.io.IOException("HTTP " + status);
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8))) {
+                StringBuilder result = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) result.append(line);
+                return result.toString();
+            }
+        } finally {
+            conn.disconnect();
+        }
     }
 
     // ★ 업데이터 상태 추적 및 설치 유도
@@ -2099,7 +2108,7 @@ public class HomeActivity extends AppCompatActivity {
         new Thread(() -> {
             try {
                 String urlStr = "http://" + serverIp + ":5005/execute_fingerprint";
-                String jsonResponse = getResponseFromUrl(urlStr);
+                String jsonResponse = getResponseFromUrl(urlStr, 20000);
 
                 runOnUiThread(() -> {
                     if (jsonResponse != null) {

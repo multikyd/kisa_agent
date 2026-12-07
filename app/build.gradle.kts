@@ -11,7 +11,7 @@ plugins {
 }
 
 val releaseSigning = Properties().apply {
-    val signingFile = rootProject.file("signing.properties")
+    val signingFile = rootProject.file(providers.gradleProperty("kisaSigningFile").getOrElse("signing.properties"))
     if (signingFile.isFile) signingFile.inputStream().use { load(it) }
 }
 val hasReleaseSigning = !releaseSigning.getProperty("storePassword", "").isBlank()
@@ -27,8 +27,8 @@ android {
         minSdk = 26
         ndk { abiFilters += listOf("arm64-v8a") }
         targetSdk = 36
-        versionCode = 49
-        versionName = "1.0.39"
+        versionCode = 50
+        versionName = "1.0.40"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -36,7 +36,7 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("kisaRelease") {
-                storeFile = rootProject.file(releaseSigning.getProperty("storeFile"))
+                storeFile = File(releaseSigning.getProperty("storeFile")).let { if (it.isAbsolute) it else File(rootProject.file(providers.gradleProperty("kisaSigningFile").getOrElse("signing.properties")).parentFile, it.path) }
                 storePassword = releaseSigning.getProperty("storePassword")
                 keyAlias = releaseSigning.getProperty("keyAlias")
                 keyPassword = releaseSigning.getProperty("keyPassword")
@@ -121,7 +121,7 @@ tasks.register("publishKisaAgent") {
         val alignmentOutput = alignment.inputStream.bufferedReader().use { it.readText() }
         check(alignment.waitFor() == 0) { "APK alignment check failed: $alignmentOutput" }
         val keyStore = KeyStore.getInstance("JKS")
-        rootProject.file(releaseSigning.getProperty("storeFile")).inputStream().use {
+        File(releaseSigning.getProperty("storeFile")).let { if (it.isAbsolute) it else File(rootProject.file(providers.gradleProperty("kisaSigningFile").getOrElse("signing.properties")).parentFile, it.path) }.inputStream().use {
             keyStore.load(it, releaseSigning.getProperty("storePassword").toCharArray())
         }
         val signerHash = MessageDigest.getInstance("SHA-256")
@@ -147,8 +147,8 @@ tasks.register("publishKisaAgent") {
             "apkUrl" to "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
             "sha256" to sha256,
             "releaseNotes" to mapOf(
-                "ko" to "- 기사에이전트 화면을 보는 동안 화면이 자동으로 꺼지지 않습니다.",
-                "en" to "- Keep the display on while viewing KisaAgent."
+                "ko" to "- 차량진단 메뉴와 배터리 요약 화면 개선\n- 마지막 OBD 자동 재연결",
+                "en" to "- Redesign diagnostics and reconnect the last OBD adapter."
             )
         )
         val backup = layout.buildDirectory.dir("publication-backup").get().asFile.apply { mkdirs() }

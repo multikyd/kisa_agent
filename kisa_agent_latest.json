@@ -1,10 +1,10 @@
 {
-    "versionCode": 49,
-    "versionName": "1.0.39",
+    "versionCode": 50,
+    "versionName": "1.0.40",
     "apkUrl": "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
-    "sha256": "163b7abee05d2b127930400d91ab994c5b43bb8f83c1d54d9124cc9ac22510a2",
+    "sha256": "a5ce7354b8869e39bf86501563ab085fe8d2de71d3bd9187b13df027d191fbb3",
     "releaseNotes": {
-        "ko": "- \uae30\uc0ac\uc5d0\uc774\uc804\ud2b8 \ud654\uba74\uc744 \ubcf4\ub294 \ub3d9\uc548 \ud654\uba74\uc774 \uc790\ub3d9\uc73c\ub85c \uaebc\uc9c0\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
-        "en": "- Keep the display on while viewing KisaAgent."
+        "ko": "- \ucc28\ub7c9\uc9c4\ub2e8 \uba54\ub274\uc640 \ubc30\ud130\ub9ac \uc694\uc57d \ud654\uba74 \uac1c\uc120\n- \ub9c8\uc9c0\ub9c9 OBD \uc790\ub3d9 \uc7ac\uc5f0\uacb0",
+        "en": "- Redesign diagnostics and reconnect the last OBD adapter."
     }
 }

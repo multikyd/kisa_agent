@@ -41,6 +41,8 @@ public class ParamActivity extends AppCompatActivity {
 
     private String currentGroup = "ALL";     // 현재 선택된 그룹
 
+    private static final String VEHICLE_SELECTION_KEY = "ManualVehicleSelection";
+
     private Button btnSelectCar;
     private VehicleCatalog vehicleCatalog = VehicleCatalog.empty();
     private String selectedVehicleId = "";
@@ -114,7 +116,7 @@ public class ParamActivity extends AppCompatActivity {
         new Thread(() -> {
             try {
                 VehicleCatalog catalog = VehicleCatalog.parse(new JSONObject(getResponseFromUrl(baseUrl + "CarList")));
-                JSONObject selection = new JSONObject(getResponseFromUrl(baseUrl + "CarName"));
+                JSONObject selection = new JSONObject(getResponseFromUrl(baseUrl + VEHICLE_SELECTION_KEY));
                 String id = selection.isNull("value") ? "" : selection.optString("value").trim();
                 runOnUiThread(() -> {
                     loadingVehicles = false;
@@ -200,7 +202,7 @@ public class ParamActivity extends AppCompatActivity {
                 conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 conn.setDoOutput(true);
                 JSONObject json = new JSONObject();
-                json.put("param", "CarName");
+                json.put("param", VEHICLE_SELECTION_KEY);
                 if (car != null) json.put("value", car.id);
                 try (java.io.OutputStream out = conn.getOutputStream()) {
                     out.write(json.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));

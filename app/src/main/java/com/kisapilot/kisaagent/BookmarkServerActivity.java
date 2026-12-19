@@ -82,6 +82,7 @@ public class BookmarkServerActivity extends AppCompatActivity {
             public void onItemSelected(android.widget.AdapterView<?> parent,android.view.View view,int position,long id){serverFields.setVisibility(position==1?android.view.View.VISIBLE:android.view.View.GONE);}
             public void onNothingSelected(android.widget.AdapterView<?> parent){}
         });
+        button(serverFields,t("업로드 대기열 초기화","Reset upload queue"),this::resetUploads);
         button(serverFields,t("전송 현황 새로고침","Refresh upload status"),()->task(()->{JSONObject report=api("/bookmarks/server/status",null);return t("서버 전송 현황: ","Server upload status: ")+report.toString();}));
         status=label(content,t("C4 설정 조회 중…","Loading C4 configuration…"));
         task(()->{JSONObject data=api("/bookmarks/server/config",null);if(!data.has("auth_modes")||!data.has("save_target"))throw new IOException("C4_UPDATE_REQUIRED");loaded=data;runOnUiThread(()->bind(data));return t("C4 설정을 불러왔습니다","C4 configuration loaded");});
@@ -99,6 +100,31 @@ public class BookmarkServerActivity extends AppCompatActivity {
         try{draft=form(false);enteredPassword=password.getText().toString().getBytes(StandardCharsets.UTF_8);}catch(Exception e){showError("INVALID_CONFIG");return;}
         busy=true;status.setText(t("처리 중…","Working…"));
         io.execute(()->{try{String message=work.run();runOnUiThread(()->{if(!closing)status.setText(message);});}catch(Exception e){runOnUiThread(()->{if(!closing)showError(e instanceof NumberFormatException?"INVALID_CONFIG":e.getMessage());});}finally{if(enteredPassword!=null)Arrays.fill(enteredPassword,(byte)0);enteredPassword=null;runOnUiThread(()->{busy=false;if(!closing)password.setText("");});}});
+    }
+    private void resetUploads(){
+        task(()->{
+            String path="/bookmarks/server/reset";
+            if(!api("/bookmarks/server/status",null).optBoolean("reset_supported"))
+                return t("C4를 대기열 초기화 지원 버전으로 업데이트하세요.","Update C4 to a version that supports queue reset.");
+            JSONObject preview=api(path,null);
+            int count=preview.getInt("pending");
+            if(count==0)return t("취소할 업로드가 없습니다.","No pending uploads.");
+            String token=preview.getString("token");
+            runOnUiThread(()->{
+                if(closing)return;
+                new AlertDialog.Builder(this)
+                    .setTitle(t("업로드 "+count+"건을 취소할까요?","Cancel "+count+" pending uploads?"))
+                    .setMessage(t("C4에 저장된 현재 서버의 대기 및 재시도 목록을 비우고 자동 업로드를 끕니다. 원본, ZIP, 완료 기록과 서버 파일은 유지됩니다. 다시 켜도 취소한 항목은 자동 전송되지 않습니다.",
+                        "Clears pending uploads and retries for the current server on C4 and turns off automatic uploads. Originals, ZIPs, completed records and server files are kept. Cancelled items will not resume when re-enabled."))
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton(t("초기화","Reset"),(dialog,which)->task(()->{
+                        JSONObject result=api(path,new JSONObject().put("confirm",true).put("token",token));
+                        int cancelled=result.getInt("cancelled");
+                        return t(cancelled+"건 취소 완료 · 자동 업로드 꺼짐",cancelled+" cancelled · automatic uploads off");
+                    })).show();
+            });
+            return t("현재 서버 대기 "+count+"건",count+" pending for current server");
+        });
     }
     private interface Work {String run()throws Exception;}
     private void saveConfig(boolean enabled)throws Exception {JSONObject config=new JSONObject(draft.toString());config.put("enabled",enabled);config.put("key_name",keyName);config.put("port",Integer.parseInt(config.getString("port")));config.put("rate_kbps",Integer.parseInt(config.getString("rate_kbps")));api("/bookmarks/server/config",config);}
@@ -145,6 +171,10 @@ public class BookmarkServerActivity extends AppCompatActivity {
             JSONObject result=new JSONObject(text.toString());if(code>=400)throw new IOException(result.optString("error","C4_HTTP_"+code));return result;
         }finally{c.disconnect();}
     }
-    private void showError(String code){status.setText(t("실패: ","Failed: ")+code);}
+    private void showError(String code){
+        if("QUEUE_CHANGED".equals(code))code=t("대기 목록이 바뀌었습니다. 다시 확인하세요.","Queue changed. Review it again.");
+        if("TRANSFER_BUSY".equals(code))code=t("파일 준비 또는 전송 중입니다. 잠시 후 다시 시도하세요.","Preparation or transfer in progress. Try again shortly.");
+        status.setText(t("실패: ","Failed: ")+code);
+    }
     @Override protected void onDestroy(){closing=true;io.shutdownNow();if(enteredPassword!=null)Arrays.fill(enteredPassword,(byte)0);super.onDestroy();}
 }

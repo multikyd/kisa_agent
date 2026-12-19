@@ -1,10 +1,10 @@
 {
-    "versionCode": 52,
-    "versionName": "1.0.42",
+    "versionCode": 53,
+    "versionName": "1.0.43",
     "apkUrl": "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
-    "sha256": "0c2a7164c035697f8ab71a700cd1673cfd02bd27a66520c78105950fe9b7e5b3",
+    "sha256": "4aba0456b3f416ac17b3d60975eb5e372ba5311a3b595f93d8a1778ca1fa5495",
     "releaseNotes": {
-        "ko": "- \ucd5c\uc2e0 KYDA\uc5d0 \ub9de\ucdb0 \ucc28\ub7c9 \uc120\ud0dd \uc870\ud68c, \uc800\uc7a5, \ud574\uc81c\ub97c \uc218\uc815\ud588\uc2b5\ub2c8\ub2e4. C4\ub97c \ucd5c\uc2e0 KYDA\ub85c \uc5c5\ub370\uc774\ud2b8\ud574 \uc8fc\uc138\uc694.",
-        "en": "- Updated vehicle selection, saving and clearing for the latest KYDA. Update C4 to the latest KYDA version."
+        "ko": "- \uc11c\ubc84 \uc124\uc815\uc5d0 \uc5c5\ub85c\ub4dc \ub300\uae30\uc5f4 \ucd08\uae30\ud654 \ubc84\ud2bc\uc744 \ucd94\uac00\ud588\uc2b5\ub2c8\ub2e4. \ud604\uc7ac \uc11c\ubc84\uc758 \ub300\uae30 \ubc0f \uc7ac\uc2dc\ub3c4 \ud56d\ubaa9\uc744 \ucde8\uc18c\ud558\uace0 \uc790\ub3d9 \uc5c5\ub85c\ub4dc\ub97c \ub055\ub2c8\ub2e4. \uc6d0\ubcf8\uacfc \uc644\ub8cc \uae30\ub85d\uc740 \uc720\uc9c0\ub429\ub2c8\ub2e4. \ub300\uae30\uc5f4 \ucd08\uae30\ud654\ub97c \uc9c0\uc6d0\ud558\ub294 KYDA \ubc84\uc804\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.",
+        "en": "- Added Reset upload queue in server settings. Cancels pending uploads and retries for the current server and turns off automatic uploads. Originals and completed records are preserved. Requires a KYDA version with queue reset support."
     }
 }

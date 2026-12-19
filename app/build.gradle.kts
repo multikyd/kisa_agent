@@ -27,8 +27,8 @@ android {
         minSdk = 26
         ndk { abiFilters += listOf("arm64-v8a") }
         targetSdk = 36
-        versionCode = 52
-        versionName = "1.0.42"
+        versionCode = 53
+        versionName = "1.0.43"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -147,8 +147,8 @@ tasks.register("publishKisaAgent") {
             "apkUrl" to "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
             "sha256" to sha256,
             "releaseNotes" to mapOf(
-                "ko" to "- 최신 KYDA에 맞춰 차량 선택 조회, 저장, 해제를 수정했습니다. C4를 최신 KYDA로 업데이트해 주세요.",
-                "en" to "- Updated vehicle selection, saving and clearing for the latest KYDA. Update C4 to the latest KYDA version."
+                "ko" to "- 서버 설정에 업로드 대기열 초기화 버튼을 추가했습니다. 현재 서버의 대기 및 재시도 항목을 취소하고 자동 업로드를 끕니다. 원본과 완료 기록은 유지됩니다. 대기열 초기화를 지원하는 KYDA 버전이 필요합니다.",
+                "en" to "- Added Reset upload queue in server settings. Cancels pending uploads and retries for the current server and turns off automatic uploads. Originals and completed records are preserved. Requires a KYDA version with queue reset support."
             )
         )
         val backup = layout.buildDirectory.dir("publication-backup").get().asFile.apply { mkdirs() }

@@ -27,8 +27,8 @@ android {
         minSdk = 26
         ndk { abiFilters += listOf("arm64-v8a") }
         targetSdk = 36
-        versionCode = 53
-        versionName = "1.0.43"
+        versionCode = 54
+        versionName = "1.0.44"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -147,8 +147,8 @@ tasks.register("publishKisaAgent") {
             "apkUrl" to "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
             "sha256" to sha256,
             "releaseNotes" to mapOf(
-                "ko" to "- 서버 설정에 업로드 대기열 초기화 버튼을 추가했습니다. 현재 서버의 대기 및 재시도 항목을 취소하고 자동 업로드를 끕니다. 원본과 완료 기록은 유지됩니다. 대기열 초기화를 지원하는 KYDA 버전이 필요합니다.",
-                "en" to "- Added Reset upload queue in server settings. Cancels pending uploads and retries for the current server and turns off automatic uploads. Originals and completed records are preserved. Requires a KYDA version with queue reset support."
+                "ko" to "- 기능 시험에서 연결된 C4의 웹페이지를 엽니다. 지원하는 C4에서 Piggyback 비송신 매칭 건수와 대기시간을 확인할 수 있습니다. 구버전 C4에서는 기존 시험 화면을 엽니다.",
+                "en" to "- Device tests now open the connected C4 test page. View Piggyback dry-run match counts and wait times on supported devices. Older C4 versions use the built-in test screen."
             )
         )
         val backup = layout.buildDirectory.dir("publication-backup").get().asFile.apply { mkdirs() }

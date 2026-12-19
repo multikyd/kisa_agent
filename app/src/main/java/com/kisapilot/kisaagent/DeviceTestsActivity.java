@@ -26,7 +26,8 @@ import java.util.concurrent.Executors;
 public class DeviceTestsActivity extends AppCompatActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private TextView connection, conditions, operation;
+    private TextView connection, conditions, operation, spasTiming;
+    private long timingBaseline = -1;
     private static final int TARGET_ANGLE_LIMIT_DEG = 30;
     private Button left, right;
     private Button lowerTargetAngle, raiseTargetAngle;
@@ -68,6 +69,7 @@ public class DeviceTestsActivity extends AppCompatActivity {
         text(card, "깜빡이 시험", 23);
         text(card, "왼쪽 / 오른쪽 버튼을 누르고 있는 동안만 시험합니다. 한 번에 최대 3초이며, 재시험은 1.1초 후 가능합니다.", 18);
         conditions = text(card, "차량 정보 대기", 17);
+        spasTiming = text(card, "Piggyback 시험 통계 · 데이터 대기", 16);
         operation = text(card, "대기 · 실제 점등은 차량 관측값으로 확인하세요.", 18);
         operation.setTextColor(Color.rgb(0, 105, 92));
         LinearLayout row = new LinearLayout(this); card.addView(row);
@@ -158,6 +160,7 @@ public class DeviceTestsActivity extends AppCompatActivity {
             int type = event.getActionMasked();
             if (type == MotionEvent.ACTION_DOWN) {
                 if (ready && !held && !busy) {
+                    timingBaseline = -1;
                     held = true; direction = action; pressIp = HomeActivity.serverIp;
                     pressUntil = android.os.SystemClock.elapsedRealtime() + 3000;
                     command(action, null, pressIp);
@@ -236,6 +239,7 @@ public class DeviceTestsActivity extends AppCompatActivity {
                     if (!active || !held || !ip.equals(HomeActivity.serverIp)) {
                         if (token != null) endPress(); return;
                     }
+                    timingBaseline = result.optLong("timing_baseline", -1);
                     showStatus(status);
                     String state = result.optString("status", "unknown");
                     if (!state.equals("requested")) {
@@ -250,6 +254,7 @@ public class DeviceTestsActivity extends AppCompatActivity {
     private void showStatus(JSONObject response) {
         JSONObject p = response.optJSONObject("preflight"); if (p == null) return;
         diagnostics = "KisaAgent blinker test\n" + response.toString();
+        showSpasTiming(p.optJSONObject("spas_timing"));
         double angle = p.optDouble("steering_angle_deg", Double.NaN);
         measuredAngle.setText(p.optBoolean("fresh") && Double.isFinite(angle)
             ? String.format(java.util.Locale.getDefault(), "실제 핸들 각도: %.1f°", angle)
@@ -266,10 +271,34 @@ public class DeviceTestsActivity extends AppCompatActivity {
         if (!held) { left.setEnabled(ready); right.setEnabled(ready); }
     }
 
+    private void showSpasTiming(JSONObject timing) {
+        String state = timing == null ? "unsupported" : timing.optString("state");
+        if (!"active".equals(state)) {
+            String reason;
+            switch (state) {
+                case "inactive": reason = "시험 모드 꺼짐"; break;
+                case "unsupported": reason = "C4 또는 Panda 업데이트 필요"; break;
+                default: reason = "데이터 대기";
+            }
+            spasTiming.setText("Piggyback 시험 통계 · " + reason);
+            return;
+        }
+        long matched = timing.optLong("matched");
+        boolean hasTrial = timingBaseline >= 0 && matched >= timingBaseline;
+        long count = hasTrial ? matched - timingBaseline : 0;
+        String countText = hasTrial ? count + "건" : "—";
+        String delay = count > 0
+            ? String.format(java.util.Locale.getDefault(), "%.2f ms", timing.optLong("last_wait_us") / 1000.0)
+            : "—";
+        spasTiming.setText("Piggyback 타이밍 시험 · 호스트 SPAS2 송신 차단"
+            + "\n이번 시험 매칭 " + countText + " · 마지막 대기 " + delay);
+    }
+
     private void failed(Exception error) {
         handler.post(() -> {
             busy = false; ready = false; held = false; token = null;
             if (!active) return;
+            spasTiming.setText("Piggyback 시험 통계 · 연결 끊김");
             connection.setText("연결 / 응답 오류 · 요청 자동 만료");
             measuredAngle.setText("실제 핸들 각도: 데이터 대기");
             operation.setText(error.getClass().getSimpleName()); left.setEnabled(false); right.setEnabled(false);

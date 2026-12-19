@@ -172,7 +172,7 @@ public class HomeActivity extends AppCompatActivity {
         btnDriveLogs = findViewById(R.id.btn_drive_logs);
         btnBookmarks = findViewById(R.id.btn_bookmarks);
         findViewById(R.id.btn_camera_trial).setOnClickListener(v -> startActivity(new Intent(this, CameraTrialActivity.class)));
-        findViewById(R.id.btn_device_tests).setOnClickListener(v -> startActivity(new Intent(this, DeviceTestsActivity.class)));
+        findViewById(R.id.btn_device_tests).setOnClickListener(v -> startActivity(new Intent(this, DeviceTestPageActivity.class)));
         findViewById(R.id.btn_vehicle_diagnostics).setOnClickListener(v -> startActivity(new Intent(this, VehicleDiagnosticsActivity.class)));
         btnAppRestartTop = findViewById(R.id.btn_app_restart_top);
         Button btnFingerprint = findViewById(R.id.btn_fingerprint);

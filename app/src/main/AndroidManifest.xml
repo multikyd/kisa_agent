@@ -36,6 +36,7 @@
         <activity android:name=".BookmarkServerActivity" android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".VehicleDiagnosticsActivity" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
+        <activity android:name=".DeviceTestPageActivity" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
         <activity android:name=".DeviceTestsActivity" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
         <activity android:name=".CameraTrialActivity" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
         <service android:name=".AutoBookmarkService" android:exported="false" android:foregroundServiceType="dataSync" />

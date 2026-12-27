@@ -112,43 +112,77 @@ public class HomeActivity extends AppCompatActivity {
         }
     };
 
-    // In DeX the current display can differ from the handset's default display.
-    @SuppressWarnings("deprecation")
     private void openDrivingWindows() {
-        Intent road = new Intent(this, DeviceTestPageActivity.class).putExtra("driveMonitor", true);
-        android.view.Display display = getWindowManager().getDefaultDisplay();
-        if (display.getDisplayId() == android.view.Display.DEFAULT_DISPLAY) {
-            android.hardware.display.DisplayManager displays = getSystemService(android.hardware.display.DisplayManager.class);
-            android.view.Display[] external = displays.getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
-            if (external.length != 1 || (external[0].getFlags() & android.view.Display.FLAG_PRIVATE) != 0) {
-                startActivity(road);
-                return;
-            }
-            display = external[0];
+        DrivingWindows.manual(this, serverIp);
+    }
+
+    private SwitchCompat dexAuto;
+    private String pendingDisplay;
+    private String pendingHost;
+
+    private void configureDex() {
+        if (!dexAuto.isChecked()) {
+            DexMonitorService.disable(this);
+            return;
         }
-        android.graphics.Point size = new android.graphics.Point();
-        display.getRealSize(size);
-        int displayId = display.getDisplayId();
-        // Keep the navigation window portrait, even on an ultrawide car display.
-        int split = Math.min(Math.round(size.x * .34f), Math.round(size.y * .68f));
-        Intent map = getPackageManager().getLaunchIntentForPackage("com.skt.tmap.ku");
-        if (map == null || size.x <= size.y) split = 0;
-        if (split > 0) {
-            try {
-                map.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(map, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
-                        .setLaunchBounds(new android.graphics.Rect(0, 0, split, size.y)).toBundle());
-            } catch (SecurityException | android.content.ActivityNotFoundException | IllegalArgumentException e) {
-                split = 0;
-            }
+        dexAuto.setChecked(false);
+        android.view.Display display = DrivingWindows.external(this, null);
+        if (display == null) {
+            Toast.makeText(this, "오토프로X에 DeX 화면 하나만 연결한 후 다시 켜세요.", Toast.LENGTH_LONG).show();
+            return;
         }
+        String ip;
         try {
-            Intent window = new Intent(road).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-            startActivity(window, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
-                    .setLaunchBounds(new android.graphics.Rect(split, 0, size.x, size.y)).toBundle());
-        } catch (SecurityException | android.content.ActivityNotFoundException | IllegalArgumentException e) {
-            startActivity(road);
+            ip = DeviceAddress.normalize(serverIp);
+        } catch (IllegalArgumentException error) {
+            Toast.makeText(this, R.string.msg_connect_first, Toast.LENGTH_LONG).show();
+            return;
         }
+        String name = display.getName();
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("DeX 자동 실행")
+                .setMessage(name + " · C4 " + ip + "\n\n같은 이름의 외부 화면이 연결되면 티맵과 주행 모니터를 엽니다. "
+                        + "다른 화면과 이름이 같으면 구별할 수 없습니다.\n\n연결을 감지하는 동안 알림이 유지됩니다. "
+                        + "백그라운드에서 창을 열려면 ‘다른 앱 위에 표시’를 허용하세요.")
+                .setNegativeButton("취소", null)
+                .setPositiveButton("설정", (dialog, which) -> {
+                    pendingDisplay = name;
+                    pendingHost = ip;
+                    if (android.provider.Settings.canDrawOverlays(this)) finishDexSetup();
+                    else {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    android.net.Uri.parse("package:" + getPackageName())));
+                        } catch (android.content.ActivityNotFoundException error) {
+                            finishDexSetup();
+                        }
+                    }
+                }).show();
+    }
+
+    private void finishDexSetup() {
+        if (pendingDisplay == null) return;
+        if (android.provider.Settings.canDrawOverlays(this)) {
+            DexMonitorService.enable(this, pendingDisplay, pendingHost);
+        } else {
+            Toast.makeText(this, "다른 앱 위에 표시 권한이 없어 자동 실행을 켜지 않았습니다.", Toast.LENGTH_LONG).show();
+        }
+        pendingDisplay = pendingHost = null;
+        dexAuto.setChecked(DexMonitorService.enabled(this));
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (dexAuto != null) {
+            finishDexSetup();
+            dexAuto.setChecked(DexMonitorService.enabled(this));
+        }
+    }
+
+    @Override protected void onSaveInstanceState(android.os.Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("pendingDisplay", pendingDisplay);
+        out.putString("pendingHost", pendingHost);
     }
 
     private void cancelMonitorWait() {
@@ -240,6 +274,13 @@ public class HomeActivity extends AppCompatActivity {
         btnDriveLogs = findViewById(R.id.btn_drive_logs);
         btnBookmarks = findViewById(R.id.btn_bookmarks);
         findViewById(R.id.btn_camera_trial).setOnClickListener(v -> startActivity(new Intent(this, CameraTrialActivity.class)));
+        dexAuto = findViewById(R.id.dex_auto);
+        dexAuto.setSaveEnabled(false);
+        dexAuto.setOnClickListener(v -> configureDex());
+        if (savedInstanceState != null) {
+            pendingDisplay = savedInstanceState.getString("pendingDisplay");
+            pendingHost = savedInstanceState.getString("pendingHost");
+        }
         monitorButton = findViewById(R.id.btn_drive_monitor);
         monitorButton.setOnClickListener(v -> {
             if (waitingForMonitor) cancelMonitorWait();
@@ -549,6 +590,7 @@ public class HomeActivity extends AppCompatActivity {
         appUpdater.onStart();
         fetchBranchInfo();
         AutoBookmarkService.resumeIfEnabled(this);
+        DexMonitorService.restore(this);
     }
 
     @Override

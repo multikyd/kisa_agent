@@ -18,6 +18,55 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class DeviceTestPageActivity extends AppCompatActivity {
+    private static final java.util.Map<Integer, DeviceTestPageActivity> windows = new java.util.HashMap<>();
+    private int externalId = -1;
+    private android.hardware.display.DisplayManager displays;
+    private final android.hardware.display.DisplayManager.DisplayListener listener =
+            new android.hardware.display.DisplayManager.DisplayListener() {
+                @Override public void onDisplayAdded(int id) {}
+                @Override public void onDisplayChanged(int id) {}
+                @Override public void onDisplayRemoved(int id) { closeDisplay(id); }
+            };
+
+    static boolean showExisting(int id) {
+        DeviceTestPageActivity current = windows.get(id);
+        if (current == null || current.isFinishing() || current.isDestroyed()) return false;
+        try {
+            for (android.app.ActivityManager.AppTask task : current.getSystemService(android.app.ActivityManager.class).getAppTasks()) {
+                if (task.getTaskInfo().id == current.getTaskId()) {
+                    task.moveToFront();
+                    break;
+                }
+            }
+        } catch (IllegalArgumentException | SecurityException e) {
+            android.util.Log.w("DeX", "Monitor task already closing or unavailable", e);
+        }
+        return true;
+    }
+
+    static void closeAutomatic() {
+        for (DeviceTestPageActivity activity : new java.util.ArrayList<>(windows.values())) {
+            if (activity.getIntent().getBooleanExtra("automatic", false)) closeDisplay(activity.externalId);
+        }
+    }
+
+    static void closeDisplay(int id) {
+        DeviceTestPageActivity activity = windows.remove(id);
+        if (activity != null) {
+            if (activity.page != null) {
+                activity.page.removeCallbacks(activity.reconnect);
+                activity.page.setVisibility(View.GONE);
+                activity.page.stopLoading();
+            }
+            activity.finishAndRemoveTask();
+        }
+    }
+
+    private boolean validDisplay() {
+        return externalId < 0 || (displays.getDisplay(externalId) != null
+                && getWindowManager().getDefaultDisplay().getDisplayId() == externalId);
+    }
+
     private WebView page;
     private String host;
     private boolean monitor;
@@ -27,8 +76,18 @@ public class DeviceTestPageActivity extends AppCompatActivity {
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        externalId = getIntent().getIntExtra("displayId", -1);
+        if (externalId >= 0) {
+            displays = getSystemService(android.hardware.display.DisplayManager.class);
+            if (!validDisplay() || (getIntent().getBooleanExtra("automatic", false) && !DexMonitorService.enabled(this))) {
+                finishAndRemoveTask();
+                return;
+            }
+            windows.put(externalId, this);
+            displays.registerDisplayListener(listener, null);
+        }
         try {
-            host = DeviceAddress.normalize(HomeActivity.serverIp);
+            host = DeviceAddress.normalize(externalId >= 0 ? getIntent().getStringExtra("monitorHost") : HomeActivity.serverIp);
         } catch (IllegalArgumentException error) {
             Toast.makeText(this, R.string.msg_connect_first, Toast.LENGTH_LONG).show();
             finish();
@@ -134,6 +193,10 @@ public class DeviceTestPageActivity extends AppCompatActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (!validDisplay()) {
+            finishAndRemoveTask();
+            return;
+        }
         if (page != null) {
             if (!monitor && !host.equals(HomeActivity.serverIp)) finish();
             else {
@@ -148,6 +211,10 @@ public class DeviceTestPageActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
+        if (displays != null) {
+            displays.unregisterDisplayListener(listener);
+            windows.remove(externalId, this);
+        }
         if (page != null) {
             ((LinearLayout) page.getParent()).removeView(page);
             page.removeCallbacks(reconnect);

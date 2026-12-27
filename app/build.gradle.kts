@@ -27,8 +27,8 @@ android {
         minSdk = 26
         ndk { abiFilters += listOf("arm64-v8a") }
         targetSdk = 36
-        versionCode = 55
-        versionName = "1.0.45"
+        versionCode = 56
+        versionName = "1.0.46"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -147,8 +147,8 @@ tasks.register("publishKisaAgent") {
             "apkUrl" to "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
             "sha256" to sha256,
             "releaseNotes" to mapOf(
-                "ko" to "- 주행 모니터를 추가했습니다. 지원하는 C4에서 최초 연결 후 주행 화면과 예상 정차 위치를 볼 수 있습니다. DeX에서는 티맵과 모니터를 나란히 열도록 요청합니다. 예상 위치는 현재 감속을 유지할 때의 참고값입니다.",
-                "en" to "- Added Drive Monitor. Pair with a supported C4 to view the driving UI and estimated stopping position at current deceleration. On DeX the app requests side-by-side windows for TMAP and the monitor."
+                "ko" to "- DeX 연결 시 주행 모니터 자동 실행 설정을 추가했습니다. C4와 DeX를 연결한 뒤 설정을 켜고 다른 앱 위에 표시 권한을 허용하세요. 등록한 화면에 다시 연결하면 왼쪽에 티맵, 오른쪽에 C4 모니터를 열도록 요청합니다. 연결 해제 시 모니터만 종료합니다.",
+                "en" to "- Added optional DeX auto-start. Connect C4 and DeX, enable the setting and allow display over other apps. Reconnecting the registered display requests TMAP on the left and the C4 monitor on the right. Disconnecting closes only the monitor."
             )
         )
         val backup = layout.buildDirectory.dir("publication-backup").get().asFile.apply { mkdirs() }

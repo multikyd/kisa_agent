@@ -27,8 +27,8 @@ android {
         minSdk = 26
         ndk { abiFilters += listOf("arm64-v8a") }
         targetSdk = 36
-        versionCode = 54
-        versionName = "1.0.44"
+        versionCode = 55
+        versionName = "1.0.45"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -147,8 +147,8 @@ tasks.register("publishKisaAgent") {
             "apkUrl" to "https://raw.githubusercontent.com/multikyd/kisa_agent/main/kisa_agent.apk",
             "sha256" to sha256,
             "releaseNotes" to mapOf(
-                "ko" to "- 기능 시험에서 연결된 C4의 웹페이지를 엽니다. 지원하는 C4에서 Piggyback 비송신 매칭 건수와 대기시간을 확인할 수 있습니다. 구버전 C4에서는 기존 시험 화면을 엽니다.",
-                "en" to "- Device tests now open the connected C4 test page. View Piggyback dry-run match counts and wait times on supported devices. Older C4 versions use the built-in test screen."
+                "ko" to "- 주행 모니터를 추가했습니다. 지원하는 C4에서 최초 연결 후 주행 화면과 예상 정차 위치를 볼 수 있습니다. DeX에서는 티맵과 모니터를 나란히 열도록 요청합니다. 예상 위치는 현재 감속을 유지할 때의 참고값입니다.",
+                "en" to "- Added Drive Monitor. Pair with a supported C4 to view the driving UI and estimated stopping position at current deceleration. On DeX the app requests side-by-side windows for TMAP and the monitor."
             )
         )
         val backup = layout.buildDirectory.dir("publication-backup").get().asFile.apply { mkdirs() }

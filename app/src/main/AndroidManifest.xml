@@ -23,6 +23,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <queries>
+        <package android:name="com.skt.tmap.ku" />
+    </queries>
     <application
         android:name=".KisaAgentApplication"
         android:allowBackup="true"
@@ -36,7 +39,7 @@
         <activity android:name=".BookmarkServerActivity" android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".VehicleDiagnosticsActivity" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
-        <activity android:name=".DeviceTestPageActivity" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
+        <activity android:name=".DeviceTestPageActivity" android:resizeableActivity="true" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
         <activity android:name=".DeviceTestsActivity" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
         <activity android:name=".CameraTrialActivity" android:exported="false" android:theme="@style/Theme.KisaAgent.NoActionBar" />
         <service android:name=".AutoBookmarkService" android:exported="false" android:foregroundServiceType="dataSync" />

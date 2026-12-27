@@ -97,6 +97,74 @@ public class HomeActivity extends AppCompatActivity {
     private SwitchCompat nightModeSwitch; // ★ 스위치 변수 추가
 
 
+    private android.widget.TextView monitorButton;
+    private boolean waitingForMonitor;
+    private final Runnable openMonitor = new Runnable() {
+        @Override public void run() {
+            if (!waitingForMonitor || isFinishing() || isDestroyed()) return;
+            if (serverIp == null || "Not connected".equals(serverIp)) {
+                monitorButton.setText("C4 탐색 중 · 눌러서 취소");
+                monitorButton.postDelayed(this, 500);
+                return;
+            }
+            cancelMonitorWait();
+            openDrivingWindows();
+        }
+    };
+
+    // In DeX the current display can differ from the handset's default display.
+    @SuppressWarnings("deprecation")
+    private void openDrivingWindows() {
+        Intent road = new Intent(this, DeviceTestPageActivity.class).putExtra("driveMonitor", true);
+        android.view.Display display = getWindowManager().getDefaultDisplay();
+        if (display.getDisplayId() == android.view.Display.DEFAULT_DISPLAY) {
+            android.hardware.display.DisplayManager displays = getSystemService(android.hardware.display.DisplayManager.class);
+            android.view.Display[] external = displays.getDisplays(android.hardware.display.DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+            if (external.length != 1 || (external[0].getFlags() & android.view.Display.FLAG_PRIVATE) != 0) {
+                startActivity(road);
+                return;
+            }
+            display = external[0];
+        }
+        android.graphics.Point size = new android.graphics.Point();
+        display.getRealSize(size);
+        int displayId = display.getDisplayId();
+        // Keep the navigation window portrait, even on an ultrawide car display.
+        int split = Math.min(Math.round(size.x * .34f), Math.round(size.y * .68f));
+        Intent map = getPackageManager().getLaunchIntentForPackage("com.skt.tmap.ku");
+        if (map == null || size.x <= size.y) split = 0;
+        if (split > 0) {
+            try {
+                map.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(map, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+                        .setLaunchBounds(new android.graphics.Rect(0, 0, split, size.y)).toBundle());
+            } catch (SecurityException | android.content.ActivityNotFoundException | IllegalArgumentException e) {
+                split = 0;
+            }
+        }
+        try {
+            Intent window = new Intent(road).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+            startActivity(window, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+                    .setLaunchBounds(new android.graphics.Rect(split, 0, size.x, size.y)).toBundle());
+        } catch (SecurityException | android.content.ActivityNotFoundException | IllegalArgumentException e) {
+            startActivity(road);
+        }
+    }
+
+    private void cancelMonitorWait() {
+        if (waitingForMonitor) {
+            waitingForMonitor = false;
+            monitorButton.removeCallbacks(openMonitor);
+            monitorButton.setText("주행 모니터");
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        cancelMonitorWait();
+        super.onPause();
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
@@ -172,6 +240,14 @@ public class HomeActivity extends AppCompatActivity {
         btnDriveLogs = findViewById(R.id.btn_drive_logs);
         btnBookmarks = findViewById(R.id.btn_bookmarks);
         findViewById(R.id.btn_camera_trial).setOnClickListener(v -> startActivity(new Intent(this, CameraTrialActivity.class)));
+        monitorButton = findViewById(R.id.btn_drive_monitor);
+        monitorButton.setOnClickListener(v -> {
+            if (waitingForMonitor) cancelMonitorWait();
+            else {
+                waitingForMonitor = true;
+                openMonitor.run();
+            }
+        });
         findViewById(R.id.btn_device_tests).setOnClickListener(v -> startActivity(new Intent(this, DeviceTestPageActivity.class)));
         findViewById(R.id.btn_vehicle_diagnostics).setOnClickListener(v -> startActivity(new Intent(this, VehicleDiagnosticsActivity.class)));
         btnAppRestartTop = findViewById(R.id.btn_app_restart_top);

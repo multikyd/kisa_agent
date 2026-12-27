@@ -20,6 +20,9 @@ import androidx.appcompat.app.AppCompatActivity;
 public class DeviceTestPageActivity extends AppCompatActivity {
     private WebView page;
     private String host;
+    private boolean monitor;
+    private boolean paused;
+    private Runnable reconnect;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle state) {
@@ -31,7 +34,10 @@ public class DeviceTestPageActivity extends AppCompatActivity {
             finish();
             return;
         }
-        String url = "http://" + host + ":5005/tests/ui";
+        monitor = getIntent().getBooleanExtra("driveMonitor", false);
+        String path = monitor ? "/monitor/" : "/tests/";
+        String url = "http://" + host + ":5005" + path + (monitor ? "" : "ui");
+        if (monitor) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         LinearLayout bar = new LinearLayout(this);
@@ -47,6 +53,7 @@ public class DeviceTestPageActivity extends AppCompatActivity {
         retry.setVisibility(View.GONE);
         bar.addView(retry);
         root.addView(bar);
+        if (monitor) bar.setVisibility(View.GONE);
         page = new WebView(this);
         root.addView(page, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -55,6 +62,12 @@ public class DeviceTestPageActivity extends AppCompatActivity {
         settings.setAllowContentAccess(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(monitor);
+        reconnect = () -> {
+            if (monitor && !paused && !isFinishing() && page != null && retry.getVisibility() == View.VISIBLE) {
+                retry.performClick();
+            }
+        };
         retry.setOnClickListener(v -> {
             retry.setVisibility(View.GONE);
             status.setText("C4 연결 중…");
@@ -64,17 +77,28 @@ public class DeviceTestPageActivity extends AppCompatActivity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri target = request.getUrl();
                 return !("http".equals(target.getScheme()) && host.equals(target.getHost())
-                    && target.getPort() == 5005 && target.getPath() != null && target.getPath().startsWith("/tests/"));
+                    && target.getPort() == 5005 && target.getPath() != null && target.getPath().startsWith(path));
             }
             private void showError() {
+                bar.setVisibility(View.VISIBLE);
                 status.setText("C4 연결을 확인하세요");
                 retry.setVisibility(View.VISIBLE);
+                if (monitor) {
+                    page.removeCallbacks(reconnect);
+                    page.postDelayed(reconnect, 3000);
+                }
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) showError();
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
                 if (!request.isForMainFrame()) return;
+                if (monitor && response.getStatusCode() == 404) {
+                    bar.setVisibility(View.VISIBLE);
+                    status.setText("C4 주행 모니터 업데이트 필요");
+                    retry.setVisibility(View.VISIBLE);
+                    return;
+                }
                 if (response.getStatusCode() == 404 && url.equals(request.getUrl().toString())
                         && host.equals(HomeActivity.serverIp) && !isFinishing()) {
                     Toast.makeText(DeviceTestPageActivity.this, "C4에 시험 페이지가 없어 기존 화면을 엽니다.", Toast.LENGTH_LONG).show();
@@ -83,32 +107,52 @@ public class DeviceTestPageActivity extends AppCompatActivity {
                 } else showError();
             }
             @Override public void onPageFinished(WebView view, String address) {
-                if (retry.getVisibility() == View.GONE) status.setText("C4 · " + host);
+                if (retry.getVisibility() == View.GONE) {
+                    status.setText("C4 · " + host);
+                    if (monitor) bar.setVisibility(View.GONE);
+                }
             }
         });
         page.loadUrl(url);
     }
 
     @Override protected void onPause() {
-        if (page != null) {
+        if (!monitor && page != null) page.onPause();
+        super.onPause();
+    }
+
+    // DeX may pause a visible window while the driver uses the navigation window.
+    @Override protected void onStop() {
+        if (monitor && page != null) {
+            paused = true;
+            page.removeCallbacks(reconnect);
             page.evaluateJavascript("window.dispatchEvent(new Event('pagehide'))", null);
             page.onPause();
         }
-        super.onPause();
+        super.onStop();
     }
 
     @Override protected void onResume() {
         super.onResume();
         if (page != null) {
-            if (!host.equals(HomeActivity.serverIp)) finish();
-            else page.onResume();
+            if (!monitor && !host.equals(HomeActivity.serverIp)) finish();
+            else {
+                page.onResume();
+                if (monitor && paused) {
+                    paused = false;
+                    page.evaluateJavascript("window.dispatchEvent(new Event('pageshow'))", null);
+                    page.post(reconnect);
+                }
+            }
         }
     }
 
     @Override protected void onDestroy() {
         if (page != null) {
             ((LinearLayout) page.getParent()).removeView(page);
+            page.removeCallbacks(reconnect);
             page.destroy();
+            page = null;
         }
         super.onDestroy();
     }
